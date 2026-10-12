@@ -46,6 +46,21 @@ getAttendanceSummary -> getAttendanceDetailedReport -> getTimelogs
 2. Daily breakdown: `getAttendanceDetailedReport` for first-in, last-out, deviations, and breaks.
 3. Specific project/job hours: `getTimelogs` filtered by user and date period.
 
+## 4a. LMS courses and progress
+
+```text
+lms_courses -> lms_course_progress_report / lms_learner_progress_report
+```
+
+All `lms_*` Actions use the `body.arguments` envelope.
+
+1. List courses: `{"body":{"arguments":{"courseFor":"organization","start":0,"limit":25}}}`. `courseFor` is `MyCourses`, `Course Catalog`, or `organization` (admins only). `start` and `courseFor` are required; the result contains `courseId` and `courseURL`.
+2. Per course: `lms_course_progress_report` with `repType` (`adminReports`), `userErecno`, `courseId`.
+3. Per learner: `lms_learner_progress_report` with `repType`, `userErecno`, optional `courseState` (`IN_PROGRESS`, `COMPLETED`, `OVERDUE`).
+4. Reminder Actions: `lms_send_mandatory_reminder_spl` and `lms_send_overdue_notification` need an `INVOKE_URL`; they can send mail to learners, so only run with explicit approval.
+
+The enabled LMS reporting Actions do not expose video playback duration or individual certificate PDFs. Manually uploaded certificates may be stored in Employee Files, depending on the organization's setup.
+
 ## 5. Holidays and shift scheduling
 
 ```text

@@ -95,6 +95,26 @@ class ActionsCatalogAndLookupTests(unittest.TestCase):
         self.assertEqual(data.get("key"), "applyLeave")
         self.assertIn("Applies for a leave on behalf of the user.", data.get("description", ""))
 
+    def test_lookup_accepts_mcp_style_lms_action_name(self):
+        for action in ("lms_courses", "ZohoPeople_lms_courses", "lms.courses"):
+            with self.subTest(action=action):
+                res = subprocess.run(
+                    [sys.executable, str(LOOKUP_SCRIPT), "--action", action, "--json"],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertEqual(json.loads(res.stdout)["key"], "lms.courses")
+
+    def test_lookup_rejects_ambiguous_normalized_action(self):
+        res = subprocess.run(
+            [sys.executable, str(LOOKUP_SCRIPT), "--action", "get_time_logs"],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("ambiguous", res.stderr)
+
     def test_profile_inheritance_and_denials(self):
         data = json.loads(PROFILES_PATH.read_text(encoding="utf-8"))
         profiles = data["profiles"]

@@ -74,6 +74,25 @@ mcporter call "$ZOHO_PEOPLE_MCP_URL.ZohoPeople_fetchLeaveTypes" --args '{"body":
 
 Use the live server's schema when it differs; nested arguments go in a temp JSON file.
 
+### Argument envelope differs per Action
+
+Some Actions take flat fields in `body`, others nest them in `body.arguments`. All `lms_*` Actions and `getAllFiles` use `body.arguments`. A flat `body` or `query_params` gives `TOOL_PARAMETER_MISMATCH` with `LESS_THAN_MIN_OCCURANCE` for the required fields, even though they were sent. Read the real schema before the first call:
+
+```bash
+umask 077
+tools_file=$(mktemp)
+trap 'rm -f "$tools_file"' EXIT
+mcporter list "$ZOHO_PEOPLE_MCP_URL" --json > "$tools_file"  # do not pipe: output can be truncated
+python3 - "$tools_file" <<'PY'
+import json, sys
+for tool in json.load(open(sys.argv[1]))['tools']:
+    if tool['name'] == 'ZohoPeople_lms_courses':
+        print(json.dumps(tool['inputSchema']))
+PY
+```
+
+Do not rely on `mcporter list` text output or `lookup_actions.py` for call parameters: the catalog describes Actions, not their live input schemas. Example: `ZohoPeople_lms_courses` with `{"body":{"arguments":{"courseFor":"organization","start":0,"limit":25}}}`. Verified read-only against an enabled server on 2026-10-12. This MCP Action uses a different interface from Zoho's documented public REST endpoints (`GET /api/v1/courses` and `/api/v1/courses/mycourses`, with `startIndex`, etc.). [Official API documentation](https://www.zoho.com/people/api/LMS/allcourses.html).
+
 ## Operations MCP cannot do
 
 Some operations have no MCP Action; see [references/LIMITATIONS.md](references/LIMITATIONS.md). Leave balance corrections need the REST fallback:
@@ -170,5 +189,6 @@ Query the catalog with `scripts/lookup_actions.py` instead of loading `actions.j
 - **No endpoint configured**: set `ZOHO_PEOPLE_MCP_URL`, use `--profile`, or pass `--mcp-url`; never print the value.
 - **Profile not found or wrong app**: verify `--profiles-file`, the profile name, and its `services.people` entry.
 - **Unknown form or field**: resolve with `identifyForm` and `getFields`; do not guess API names.
+- **`TOOL_PARAMETER_MISMATCH` / `LESS_THAN_MIN_OCCURANCE` although parameters were sent**: wrong envelope. Check `inputSchema` for a nested `arguments` object, see Argument envelope above.
 - **OAuth scope error**: reconnect the affected MCP connection with the required scope; never switch to another customer's endpoint.
 - Zoho People contains sensitive personal data. Load only required records and never copy contents into chats, logs, or repositories.

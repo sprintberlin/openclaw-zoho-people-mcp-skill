@@ -180,6 +180,12 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def normalize_action_name(value: str) -> str:
+    """Allow MCP-style underscores/prefixes beside catalog spaces and dots."""
+    value = value.removeprefix("ZohoPeople_")
+    return "".join(char for char in value.casefold() if char.isalnum())
+
+
 def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -328,6 +334,18 @@ def main(argv=None) -> int:
             ]
             if candidates:
                 record = catalog[candidates[0]]
+        if not record:
+            normalized = normalize_action_name(act)
+            candidates = {
+                key for key, candidate in catalog.items()
+                if normalize_action_name(key) == normalized
+                or normalize_action_name(candidate.get("name", "")) == normalized
+            }
+            if len(candidates) == 1:
+                record = catalog[candidates.pop()]
+            elif candidates:
+                print(f"Error: action '{act}' is ambiguous: {', '.join(sorted(candidates))}.", file=sys.stderr)
+                return 1
         if not record:
             print(f"Error: action '{act}' not found in catalog.", file=sys.stderr)
             return 1
